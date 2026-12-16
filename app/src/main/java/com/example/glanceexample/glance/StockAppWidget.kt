@@ -19,15 +19,41 @@ import androidx.compose.ui.unit.sp
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.compose.runtime.collectAsState
+import androidx.glance.appwidget.updateAll
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
+import kotlin.time.Duration.Companion.seconds
 
 class StockAppWidget : GlanceAppWidget() {
 
+    private var job: Job? = null
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        if (job == null) {
+            job = startUpdateJob(
+                timeInterval = 20.seconds.inWholeMilliseconds, // 20 секунд
+                context = context
+            )
+        }
 
         provideContent {
             GlanceTheme {
                 GlanceContent()
+            }
+        }
+    }
+
+    private fun startUpdateJob(timeInterval: Long, context: Context): Job {
+        return CoroutineScope(Dispatchers.Default).launch {
+            while (true) {
+                PriceDataRepo.update() // Обновляем данные из сети/БД
+                StockAppWidget().updateAll(context) // Перерисовываем виджет
+                delay(timeInterval) // Ждем 20 секунд
             }
         }
     }
